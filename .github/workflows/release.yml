@@ -1,30 +1,52 @@
 name: Release
 
-# Publier une version : mettre la même version dans package.json et
-# src-tauri/Cargo.toml, commiter, puis pousser un tag `vX.Y.Z`.
+# Chaque push sur main compile l'installeur Windows, le signe et publie une
+# GitHub Release. Version publiée : MAJEUR.MINEUR de package.json, et le
+# correctif = nombre de commits de main (il augmente à chaque push, ce qui
+# permet aux launchers installés de voir la mise à jour).
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+# Les releases sortent dans l'ordre des pushs : jamais deux en parallèle.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
-    name: Installeur Windows signé + latest.json
+    name: Tests, installeur Windows signé, release
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # historique complet : nécessaire pour compter les commits
 
-      - name: Vérifier que le tag correspond aux versions du projet
+      - name: Vérifier les secrets de signature
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::Secrets TAURI_SIGNING_PRIVATE_KEY et TAURI_SIGNING_PRIVATE_KEY_PASSWORD manquants (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+
+      - name: Calculer la version
+        id: version
         shell: bash
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          pkg=$(node -p "require('./package.json').version")
-          cargo=$(grep -m1 '^version' src-tauri/Cargo.toml | cut -d'"' -f2)
-          echo "tag=$tag package.json=$pkg Cargo.toml=$cargo"
-          if [ "$tag" != "$pkg" ] || [ "$tag" != "$cargo" ]; then
-            echo "::error::Le tag v$tag ne correspond pas à package.json ($pkg) et Cargo.toml ($cargo)"
+          base=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          version="$base.$(git rev-list --count HEAD)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version publiée : $version"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::Le tag v$version existe déjà"
             exit 1
           fi
           if grep -q 'REMPLACER_PAR' src-tauri/tauri.conf.json; then
@@ -32,12 +54,23 @@ jobs:
             exit 1
           fi
 
+      - name: Appliquer la version à package.json et Cargo.toml
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          node -e "const f='package.json',p=require('./'+f);p.version=process.env.VERSION;require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
+          sed -i "0,/^version = \".*\"/s//version = \"$VERSION\"/" src-tauri/Cargo.toml
+          grep -m1 '^version' src-tauri/Cargo.toml
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -46,6 +79,17 @@ jobs:
       - name: Dépendances npm
         run: npm ci
 
+      - name: Contrôle des types et build du frontend
+        run: npm run build
+
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test
+
       - name: Build, signature et publication
         uses: tauri-apps/tauri-action@v0
         env:
@@ -53,8 +97,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Kotoba Launcher ${{ github.ref_name }}
+          tagName: v${{ steps.version.outputs.version }}
+          releaseName: Kotoba Launcher v${{ steps.version.outputs.version }}
+          releaseCommitish: ${{ github.sha }}
           releaseBody: Téléchargez `Kotoba.Launcher_*_x64-setup.exe` ci-dessous. Les launchers déjà installés se mettent à jour automatiquement.
           # Release publiée directement (pas de brouillon) : c'est ce qui rend
           # releases/latest/download/latest.json visible par les launchers installés.

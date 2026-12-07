@@ -65,22 +65,16 @@ L'auto-updater n'installe que des mises à jour signées par la clé du projet.
 
 ## Publier une version du launcher
 
-1. Mettre la même version dans `package.json` et `src-tauri/Cargo.toml` (ex. `0.2.0`), commiter.
-   `tauri.conf.json` lit la version dans `package.json`.
-2. Taguer et pousser :
+Chaque push sur `main` publie une release : le workflow **Release** (runner Windows) teste, compile, signe et
+crée une GitHub Release `vX.Y.Z` avec :
 
-   ```bash
-   git tag v0.2.0
-   git push origin v0.2.0
-   ```
-
-Le workflow **Release** (runner Windows) vérifie que le tag correspond aux versions, compile, signe et publie
-une GitHub Release avec :
-
-- `Kotoba.Launcher_0.2.0_x64-setup.exe` : l'installeur NSIS (installation par utilisateur, sans droits admin) ;
+- `Kotoba.Launcher_X.Y.Z_x64-setup.exe` : l'installeur NSIS (installation par utilisateur, sans droits admin) ;
 - sa signature `.sig` ;
 - `latest.json`, lu par les launchers installés à l'adresse
   `https://github.com/kotoba-audio/Launcher/releases/latest/download/latest.json`.
+
+Numéro de version : `X.Y` vient de `package.json`, `Z` est le nombre de commits de `main` (calculé par le workflow,
+rien à modifier). Pour passer à `0.2.z` ou `1.0.z`, changer `X.Y` dans `package.json` et `src-tauri/Cargo.toml`.
 
 Au démarrage suivant, chaque launcher installé propose la mise à jour en un clic.
 

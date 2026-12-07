@@ -1,8 +1,7 @@
 name: CI
 
+# Sur main, c'est le workflow Release qui compile et teste avant de publier.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 concurrency:
