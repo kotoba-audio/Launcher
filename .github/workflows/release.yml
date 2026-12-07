@@ -1,0 +1,63 @@
+name: Release
+
+# Publier une version : mettre la même version dans package.json et
+# src-tauri/Cargo.toml, commiter, puis pousser un tag `vX.Y.Z`.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Installeur Windows signé + latest.json
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que le tag correspond aux versions du projet
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(node -p "require('./package.json').version")
+          cargo=$(grep -m1 '^version' src-tauri/Cargo.toml | cut -d'"' -f2)
+          echo "tag=$tag package.json=$pkg Cargo.toml=$cargo"
+          if [ "$tag" != "$pkg" ] || [ "$tag" != "$cargo" ]; then
+            echo "::error::Le tag v$tag ne correspond pas à package.json ($pkg) et Cargo.toml ($cargo)"
+            exit 1
+          fi
+          if grep -q 'REMPLACER_PAR' src-tauri/tauri.conf.json; then
+            echo "::error::La clé publique de l'updater n'est pas renseignée dans tauri.conf.json"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Dépendances npm
+        run: npm ci
+
+      - name: Build, signature et publication
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Kotoba Launcher ${{ github.ref_name }}
+          releaseBody: Téléchargez `Kotoba.Launcher_*_x64-setup.exe` ci-dessous. Les launchers déjà installés se mettent à jour automatiquement.
+          # Release publiée directement (pas de brouillon) : c'est ce qui rend
+          # releases/latest/download/latest.json visible par les launchers installés.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

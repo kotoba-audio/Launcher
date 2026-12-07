@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Kotoba Launcher",
-  "version": "0.1.0",
+  "version": "../package.json",
   "identifier": "com.kotoba-audio.launcher",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -57,7 +57,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "REMPLACER_PAR_LE_CONTENU_DE_kotoba-launcher.key.pub",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVCQjYzNkREREIwM0JDMTQKUldRVXZBUGIzVGEyVy8zOU9TMFpGdDlhL3ZDL0E1NW9Nd2VFOWF1MkQwc2lURE1pRkEvbjJTYjQK",
       "endpoints": [
         "https://github.com/kotoba-audio/Launcher/releases/latest/download/latest.json"
       ],
