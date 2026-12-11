@@ -1,9 +1,10 @@
 name: Release
 
-# Chaque push sur main compile l'installeur Windows, le signe et publie une
-# GitHub Release. Version publiée : MAJEUR.MINEUR de package.json, et le
-# correctif = nombre de commits de main (il augmente à chaque push, ce qui
-# permet aux launchers installés de voir la mise à jour).
+# Chaque push sur main compile les installeurs (Windows NSIS, macOS DMG), les
+# signe pour l'updater et publie une GitHub Release. Version publiée :
+# MAJEUR.MINEUR de package.json, et le correctif = nombre de commits de main
+# (il augmente à chaque push, ce qui permet aux launchers installés de voir la
+# mise à jour).
 on:
   push:
     branches: [main]
@@ -18,16 +19,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Tests, installeur Windows signé, release
-    runs-on: windows-latest
+  version:
+    name: Version et secrets
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # historique complet : nécessaire pour compter les commits
 
       - name: Vérifier les secrets de signature
-        shell: bash
         env:
           KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -39,7 +41,6 @@ jobs:
 
       - name: Calculer la version
         id: version
-        shell: bash
         run: |
           base=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
           version="$base.$(git rev-list --count HEAD)"
@@ -54,13 +55,35 @@ jobs:
             exit 1
           fi
 
+  release:
+    name: Tests, installeur ${{ matrix.name }}, release
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # Un OS après l'autre : les deux jobs ajoutent leurs fichiers à la même
+      # release et fusionnent le même latest.json.
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            targets: ""
+            args: ""
+          - name: macOS
+            os: macos-latest
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+            args: --target universal-apple-darwin
+    steps:
+      - uses: actions/checkout@v7
+
       - name: Appliquer la version à package.json et Cargo.toml
         shell: bash
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           node -e "const f='package.json',p=require('./'+f);p.version=process.env.VERSION;require('fs').writeFileSync(f,JSON.stringify(p,null,2)+'\n')"
-          sed -i "0,/^version = \".*\"/s//version = \"$VERSION\"/" src-tauri/Cargo.toml
+          perl -0pi -e 's/^version = ".*"/version = "$ENV{VERSION}"/m' src-tauri/Cargo.toml
           grep -m1 '^version' src-tauri/Cargo.toml
 
       - uses: actions/setup-node@v7
@@ -71,6 +94,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+          targets: ${{ matrix.targets }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -97,10 +121,11 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: v${{ steps.version.outputs.version }}
-          releaseName: Kotoba Launcher v${{ steps.version.outputs.version }}
+          tagName: v${{ needs.version.outputs.version }}
+          releaseName: Kotoba Launcher v${{ needs.version.outputs.version }}
           releaseCommitish: ${{ github.sha }}
-          releaseBody: Téléchargez `Kotoba.Launcher_*_x64-setup.exe` ci-dessous. Les launchers déjà installés se mettent à jour automatiquement.
+          releaseBody: Windows → `Kotoba.Launcher_*_x64-setup.exe`. macOS → `Kotoba.Launcher_*_universal.dmg` (glisser dans Applications). Les launchers déjà installés se mettent à jour automatiquement.
+          args: ${{ matrix.args }}
           # Release publiée directement (pas de brouillon) : c'est ce qui rend
           # releases/latest/download/latest.json visible par les launchers installés.
           releaseDraft: false

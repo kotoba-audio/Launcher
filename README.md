@@ -3,12 +3,12 @@
 Gestionnaire et auto-updater des plugins audio open source de [kotoba-audio](https://github.com/kotoba-audio) (Koe, Nami…).
 Il installe, met à jour et désinstalle les plugins VST3 depuis leurs GitHub Releases, et se met à jour lui-même.
 
-Windows 10/11 x64 · Tauri v2 (Rust + TypeScript).
+Windows 10/11 x64 · macOS 10.15+ (Apple Silicon et Intel) · Tauri v2 (Rust + TypeScript).
 
 ## Développement
 
-Prérequis : [Node.js 22](https://nodejs.org), [Rust stable](https://rustup.rs) et, sous Windows, les
-[prérequis Tauri](https://v2.tauri.app/start/prerequisites/) (Build Tools Visual Studio, WebView2).
+Prérequis : [Node.js 22](https://nodejs.org), [Rust stable](https://rustup.rs) et les
+[prérequis Tauri](https://v2.tauri.app/start/prerequisites/) (Windows : Build Tools Visual Studio, WebView2 ; macOS : Xcode Command Line Tools).
 
 ```bash
 npm ci
@@ -35,8 +35,8 @@ Le launcher liste les dépôts de l'organisation qui portent le topic `vst3`, `v
 (sauf ce dépôt-ci).
 
 Pour chaque plugin, il lit la **dernière release publiée** (jamais les brouillons ni les pré-releases) et choisit
-l'asset Windows : un `.zip` contenant un bundle `.vst3` (à n'importe quelle profondeur), ou un fichier `.vst3`.
-Nommez-le clairement, par exemple `Koe-Windows.zip` : les assets macOS/Linux sont reconnus et ignorés.
+l'asset du système courant : un `.zip` contenant un bundle `.vst3` (à n'importe quelle profondeur), ou un fichier `.vst3`.
+Nommez-le clairement, par exemple `Koe-Windows.zip` et `Koe-macOS.zip` (ou `Koe-macOS-arm64.zip` / `-x64.zip` / `-universal.zip`) : les assets des autres systèmes sont reconnus et ignorés. Sur macOS, le bundle `.vst3` doit être à l'intérieur du zip, avec ses permissions d'exécution.
 
 ## Signature des mises à jour (une seule fois)
 
@@ -65,11 +65,12 @@ L'auto-updater n'installe que des mises à jour signées par la clé du projet.
 
 ## Publier une version du launcher
 
-Chaque push sur `main` publie une release : le workflow **Release** (runner Windows) teste, compile, signe et
+Chaque push sur `main` publie une release : le workflow **Release** (runners Windows puis macOS) teste, compile, signe et
 crée une GitHub Release `vX.Y.Z` avec :
 
-- `Kotoba.Launcher_X.Y.Z_x64-setup.exe` : l'installeur NSIS (installation par utilisateur, sans droits admin) ;
-- sa signature `.sig` ;
+- `Kotoba.Launcher_X.Y.Z_x64-setup.exe` : l'installeur NSIS Windows (installation par utilisateur, sans droits admin) ;
+- `Kotoba.Launcher_X.Y.Z_universal.dmg` : l'image disque macOS (Apple Silicon + Intel), à glisser dans Applications ;
+- les signatures `.sig` de l'updater ;
 - `latest.json`, lu par les launchers installés à l'adresse
   `https://github.com/kotoba-audio/Launcher/releases/latest/download/latest.json`.
 
@@ -90,8 +91,25 @@ npm run tauri build
 Résultat dans `src-tauri\target\release\bundle\nsis\` : `Kotoba Launcher_<version>_x64-setup.exe` et son `.sig`.
 Ces deux variables sont obligatoires : `createUpdaterArtifacts` est activé, donc `tauri build` doit signer l'installeur.
 
+## Build local du DMG (macOS)
+
+```bash
+npm ci
+npm run tauri build -- --bundles app,dmg --config '{"bundle":{"createUpdaterArtifacts":false}}'
+```
+
+Résultat dans `src-tauri/target/release/bundle/dmg/`. Sans la clé de l'updater, on désactive `createUpdaterArtifacts`
+(sinon exporter `TAURI_SIGNING_PRIVATE_KEY` et son mot de passe comme sous Windows). Ajouter
+`--target universal-apple-darwin` (et `rustup target add aarch64-apple-darwin x86_64-apple-darwin`) pour un DMG universel.
+
 ## Notes
 
+- **Gatekeeper (macOS)** : l'app est signée ad hoc, sans certificat Apple Developer ni notarisation. Au premier
+  lancement : clic droit sur l'app → *Ouvrir*, ou `xattr -dr com.apple.quarantine "/Applications/Kotoba Launcher.app"`.
+  Un compte Apple Developer (variables `APPLE_*` de Tauri) supprime cet avertissement.
+- **Dossier VST3 (macOS)** : par défaut `~/Library/Audio/Plug-Ins/VST3` (aucun mot de passe requis). Pour
+  `/Library/Audio/Plug-Ins/VST3`, il faut que le dossier soit accessible en écriture : l'élévation n'existe que sous Windows.
+  Configuration : `~/Library/Application Support/kotoba-launcher/config.json`.
 - **SmartScreen** : l'installeur n'est pas signé Authenticode ; Windows affiche « Windows a protégé votre ordinateur »
   au premier lancement (*Informations complémentaires → Exécuter quand même*). Un certificat de signature de code
   supprime cet avertissement.

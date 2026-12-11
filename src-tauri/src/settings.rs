@@ -34,7 +34,8 @@ impl Default for Settings {
     }
 }
 
-/// `C:\Program Files\Common Files\VST3` (via `%CommonProgramFiles%` si défini).
+/// Windows : `C:\Program Files\Common Files\VST3` (via `%CommonProgramFiles%` si défini).
+/// macOS : `~/Library/Audio/Plug-Ins/VST3` (dossier utilisateur, sans droits admin).
 pub fn default_vst3_path() -> PathBuf {
     #[cfg(windows)]
     {
@@ -43,9 +44,13 @@ pub fn default_vst3_path() -> PathBuf {
             .unwrap_or_else(|| PathBuf::from(r"C:\Program Files\Common Files"))
             .join("VST3")
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
     {
-        // Uniquement pour le développement hors Windows.
+        std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Library/Audio/Plug-Ins/VST3")
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        // Uniquement pour le développement hors Windows/macOS.
         std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join(".vst3")
     }
 }

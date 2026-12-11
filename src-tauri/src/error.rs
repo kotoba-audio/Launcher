@@ -26,13 +26,13 @@ pub enum Error {
     #[error("Aucune release publiée pour « {0} ».")]
     NoRelease(String),
 
-    #[error("La release {0} ne contient aucun binaire VST3 Windows (.zip ou .vst3).")]
-    NoWindowsAsset(String),
+    #[error("La release {0} ne contient aucun binaire VST3 pour ce système (.zip ou .vst3).")]
+    NoAsset(String),
 
     #[error("L'archive téléchargée ne contient aucun bundle .vst3.")]
     NoVst3InArchive,
 
-    #[error("Accès refusé à « {0} ». Lancez le launcher en administrateur ou choisissez un dossier VST3 accessible en écriture.")]
+    #[error("Accès refusé à « {0} ». Choisissez un dossier VST3 accessible en écriture.")]
     PermissionDenied(String),
 
     #[error("Élévation administrateur annulée : aucune modification n'a été faite.")]
@@ -65,7 +65,7 @@ impl Error {
             Error::Zip(_) | Error::NoVst3InArchive => "archive",
             Error::GitHub(_) => "github",
             Error::RateLimited(_) => "rateLimited",
-            Error::NoRelease(_) | Error::NoWindowsAsset(_) => "unavailable",
+            Error::NoRelease(_) | Error::NoAsset(_) => "unavailable",
             Error::PermissionDenied(_) => "permission",
             Error::ElevationCancelled => "elevationCancelled",
             Error::ElevatedFailed(_) => "elevatedFailed",

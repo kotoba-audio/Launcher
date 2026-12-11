@@ -92,9 +92,9 @@ pub async fn install_or_update(app: &AppHandle, state: &AppState, repo: &str) ->
         .latest_release(repo)
         .await?
         .ok_or_else(|| Error::NoRelease(repo.to_owned()))?;
-    let asset = github::select_windows_asset(&release.assets)
+    let asset = github::select_asset(&release.assets)
         .cloned()
-        .ok_or_else(|| Error::NoWindowsAsset(release.tag_name.clone()))?;
+        .ok_or_else(|| Error::NoAsset(release.tag_name.clone()))?;
 
     let work = WorkDir::new(repo)?;
     let file_name = Path::new(&asset.name)
@@ -298,6 +298,12 @@ pub fn extract_vst3_bundles(archive: &Path, out: &Path) -> Result<Vec<String>> {
         let remaining = MAX_UNPACKED.saturating_sub(unpacked);
         let mut file = File::create(&dest)?;
         let written = io::copy(&mut (&mut entry).take(remaining + 1), &mut file)?;
+        // Conserve le bit exécutable (binaire `Contents/MacOS/<nom>` des bundles macOS).
+        #[cfg(unix)]
+        if let Some(mode) = entry.unix_mode() {
+            use std::os::unix::fs::PermissionsExt;
+            file.set_permissions(fs::Permissions::from_mode(mode & 0o777))?;
+        }
         unpacked += written;
         if unpacked > MAX_UNPACKED {
             return Err(Error::Other("archive trop volumineuse une fois décompressée".into()));

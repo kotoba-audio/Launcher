@@ -102,7 +102,7 @@ const plugins: PluginInfo[] = [
       asset: null,
     },
     installed: null,
-    status: { kind: "unavailable", reason: "Pas de binaire Windows dans v0.1.0" },
+    status: { kind: "unavailable", reason: "Pas de binaire compatible dans v0.1.0" },
   },
 ];
 
@@ -128,7 +128,7 @@ export const mockBackend: Backend = {
   async installOrUpdate(repo) {
     const p = find(repo);
     const asset = p.latest?.asset;
-    if (!p.latest || !asset) throw { kind: "unavailable", message: "Aucun binaire Windows." };
+    if (!p.latest || !asset) throw { kind: "unavailable", message: "Aucun binaire compatible." };
     emit(repo, "resolving");
     await sleep(450);
     const total = asset.size;
