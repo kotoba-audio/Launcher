@@ -333,7 +333,7 @@ async function uninstall(id: string) {
     p.installed = null;
     p.status = p.latest?.asset
       ? { kind: "notInstalled" }
-      : { kind: "unavailable", reason: p.latest ? `Pas de binaire Windows dans ${p.latest.tag}` : "Aucune release publiée" };
+      : { kind: "unavailable", reason: p.latest ? `Pas de binaire compatible dans ${p.latest.tag}` : "Aucune release publiée" };
     toast({ kind: "success", title: `${p.name} désinstallé` });
     if (!p.latest) state.plugins = state.plugins!.filter((x) => x.id !== id);
   } catch (e) {
@@ -489,7 +489,7 @@ function openSettings() {
           <input id="vst3-path" class="input" value="${esc(draft.vst3Path)}" spellcheck="false" autocomplete="off" data-autofocus>
           <button class="btn" data-action="browse">${icons.folder}<span>Parcourir…</span></button>
         </div>
-        <p class="help">Les bundles .vst3 sont copiés ici. Écrire dans Program Files demande une autorisation administrateur à chaque installation.
+        <p class="help">Les bundles .vst3 sont copiés ici.${/Mac/.test(navigator.userAgent) ? "" : " Écrire dans Program Files demande une autorisation administrateur à chaque installation."}
           <button class="link" data-action="reset-path">Rétablir le dossier par défaut</button></p>
       </div>
       <div class="field">

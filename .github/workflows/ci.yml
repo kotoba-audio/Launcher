@@ -9,9 +9,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows:
-    name: Build et tests (Windows)
-    runs-on: windows-latest
+  build:
+    name: Build et tests (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
     steps:
       - uses: actions/checkout@v7
 
@@ -38,11 +44,12 @@ jobs:
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
 
-      - name: Tests (dont l'élévation UAC et l'extraction compilées pour Windows)
+      - name: Tests
         working-directory: src-tauri
         run: cargo test
 
       - name: Test réel contre GitHub (release de Koe)
+        if: runner.os == 'Windows'
         working-directory: src-tauri
         run: cargo test --test github_live -- --ignored
         env:

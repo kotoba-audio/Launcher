@@ -216,17 +216,30 @@ pub fn display_name(repo: &str) -> String {
         .join(" ")
 }
 
-/// Choisit l'asset Windows VST3 le plus pertinent d'une release.
-pub fn select_windows_asset(assets: &[Asset]) -> Option<&Asset> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Os {
+    Windows,
+    MacOs,
+}
+
+/// Système sur lequel tourne le launcher (macOS ou, par défaut, Windows).
+pub const CURRENT_OS: Os = if cfg!(target_os = "macos") { Os::MacOs } else { Os::Windows };
+
+/// Choisit l'asset VST3 le plus pertinent d'une release pour le système courant.
+pub fn select_asset(assets: &[Asset]) -> Option<&Asset> {
+    select_asset_for(assets, CURRENT_OS, cfg!(target_arch = "aarch64"))
+}
+
+fn select_asset_for(assets: &[Asset], os: Os, arm: bool) -> Option<&Asset> {
     assets
         .iter()
-        .filter_map(|a| asset_score(&a.name).map(|s| (s, a)))
+        .filter_map(|a| asset_score(&a.name, os, arm).map(|s| (s, a)))
         .rev() // à score égal, garder le premier de la liste
         .max_by_key(|(s, _)| *s)
         .map(|(_, a)| a)
 }
 
-fn asset_score(name: &str) -> Option<i32> {
+fn asset_score(name: &str, os: Os, arm: bool) -> Option<i32> {
     let lower = name.to_ascii_lowercase();
     let is_zip = lower.ends_with(".zip");
     let is_vst3_file = lower.ends_with(".vst3");
@@ -240,7 +253,14 @@ fn asset_score(name: &str) -> Option<i32> {
     let has = |t: &str| tokens.contains(&t);
     let has_any = |ts: &[&str]| ts.iter().any(|t| has(t));
 
-    if has_any(&["mac", "macos", "osx", "darwin", "apple", "linux", "ubuntu", "debian"]) {
+    const WIN: &[&str] = &["win", "windows", "win64", "win10", "win11", "msvc"];
+    const MAC: &[&str] = &["mac", "macos", "osx", "darwin", "apple"];
+    const LINUX: &[&str] = &["linux", "ubuntu", "debian"];
+    let (own, foreign) = match os {
+        Os::Windows => (WIN, [MAC, LINUX].concat()),
+        Os::MacOs => (MAC, [WIN, LINUX].concat()),
+    };
+    if has_any(&foreign) {
         return None;
     }
     let vst3 = is_vst3_file || has("vst3");
@@ -249,14 +269,31 @@ fn asset_score(name: &str) -> Option<i32> {
     }
 
     let mut score = 0;
-    if has_any(&["win", "windows", "win64", "win10", "win11", "msvc"]) {
+    if has_any(own) {
         score += 10;
     }
-    if has_any(&["x64", "win64", "amd64"]) || lower.contains("x86_64") || lower.contains("x86-64") {
-        score += 3;
-    }
-    if has_any(&["arm64", "aarch64", "win32", "x86"]) && !lower.contains("x86_64") && !lower.contains("x86-64") {
-        score -= 8;
+    let x64 = has_any(&["x64", "win64", "amd64", "intel"]) || lower.contains("x86_64") || lower.contains("x86-64");
+    let arm_asset = has_any(&["arm64", "aarch64"]);
+    match os {
+        Os::Windows => {
+            if x64 {
+                score += 3;
+            }
+            if (arm_asset || has_any(&["win32", "x86"])) && !lower.contains("x86_64") && !lower.contains("x86-64") {
+                score -= 8;
+            }
+        }
+        Os::MacOs => {
+            if has("universal") {
+                score += 3;
+            } else if x64 && arm_asset {
+                // les deux architectures citées : probablement universel
+            } else if (arm && arm_asset) || (!arm && x64) {
+                score += 3;
+            } else if arm_asset || x64 {
+                score -= 8;
+            }
+        }
     }
     if vst3 {
         score += 4;
@@ -278,20 +315,30 @@ mod tests {
     #[test]
     fn picks_windows_zip() {
         let a = assets(&["Koe-1.0.0-macOS.zip", "Koe-1.0.0-Windows-x64-VST3.zip", "Koe-1.0.0-Linux.zip"]);
-        assert_eq!(select_windows_asset(&a).unwrap().name, "Koe-1.0.0-Windows-x64-VST3.zip");
+        assert_eq!(select_asset_for(&a, Os::Windows, false).unwrap().name, "Koe-1.0.0-Windows-x64-VST3.zip");
+    }
+
+    #[test]
+    fn picks_macos_zip_matching_arch() {
+        let a = assets(&["Koe-Windows-x64-VST3.zip", "Koe-macOS-x64-VST3.zip", "Koe-macOS-arm64-VST3.zip", "Koe-Linux.zip"]);
+        assert_eq!(select_asset_for(&a, Os::MacOs, true).unwrap().name, "Koe-macOS-arm64-VST3.zip");
+        assert_eq!(select_asset_for(&a, Os::MacOs, false).unwrap().name, "Koe-macOS-x64-VST3.zip");
+        let u = assets(&["Koe-macOS-arm64.zip", "Koe-macOS-universal.zip"]);
+        assert_eq!(select_asset_for(&u, Os::MacOs, false).unwrap().name, "Koe-macOS-universal.zip");
+        assert!(select_asset_for(&assets(&["Koe-Windows.zip"]), Os::MacOs, true).is_none());
     }
 
     #[test]
     fn prefers_vst3_over_clap_and_x64_over_arm() {
         let a = assets(&["nami-win-clap.zip", "nami-win-arm64-vst3.zip", "nami-win-x64-vst3.zip"]);
-        assert_eq!(select_windows_asset(&a).unwrap().name, "nami-win-x64-vst3.zip");
+        assert_eq!(select_asset_for(&a, Os::Windows, false).unwrap().name, "nami-win-x64-vst3.zip");
     }
 
     #[test]
     fn accepts_plain_vst3_or_generic_zip() {
-        assert_eq!(select_windows_asset(&assets(&["Koe.vst3"])).unwrap().name, "Koe.vst3");
-        assert_eq!(select_windows_asset(&assets(&["checksums.txt", "koe-1.2.zip"])).unwrap().name, "koe-1.2.zip");
-        assert!(select_windows_asset(&assets(&["koe-mac.zip", "notes.pdf"])).is_none());
+        assert_eq!(select_asset_for(&assets(&["Koe.vst3"]), Os::Windows, false).unwrap().name, "Koe.vst3");
+        assert_eq!(select_asset_for(&assets(&["checksums.txt", "koe-1.2.zip"]), Os::Windows, false).unwrap().name, "koe-1.2.zip");
+        assert!(select_asset_for(&assets(&["koe-mac.zip", "notes.pdf"]), Os::Windows, false).is_none());
     }
 
     #[test]

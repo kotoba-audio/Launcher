@@ -48,7 +48,7 @@ pub struct PluginInfo {
 }
 
 fn release_info(r: Release) -> ReleaseInfo {
-    let asset = github::select_windows_asset(&r.assets).cloned();
+    let asset = github::select_asset(&r.assets).cloned();
     ReleaseInfo {
         version: github::normalize_version(&r.tag_name),
         tag: r.tag_name,
@@ -66,7 +66,7 @@ fn status_for(latest: Option<&ReleaseInfo>, installed: Option<&InstalledPlugin>)
         (None, None) => PluginStatus::Unavailable { reason: "Aucune release publiée".into() },
         (Some(l), _) if l.asset.is_none() => match installed {
             Some(i) => PluginStatus::Installed { version: i.version.clone() },
-            None => PluginStatus::Unavailable { reason: format!("Pas de binaire Windows dans {}", l.tag) },
+            None => PluginStatus::Unavailable { reason: format!("Pas de binaire compatible dans {}", l.tag) },
         },
         (Some(l), Some(i)) if github::is_newer(&l.tag, &i.tag) => PluginStatus::UpdateAvailable {
             installed: i.version.clone(),
