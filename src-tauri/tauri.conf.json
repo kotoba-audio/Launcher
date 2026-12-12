@@ -15,15 +15,15 @@
       {
         "label": "main",
         "title": "Kotoba Launcher",
-        "width": 1080,
-        "height": 720,
+        "width": 1228,
+        "height": 814,
         "minWidth": 860,
         "minHeight": 560,
         "center": true,
         "resizable": true,
         "decorations": false,
         "shadow": true,
-        "backgroundColor": "#161616"
+        "backgroundColor": "#F5F3EF"
       }
     ],
     "security": {

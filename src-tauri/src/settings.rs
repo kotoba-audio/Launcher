@@ -9,8 +9,8 @@ use crate::store;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Theme {
-    #[default]
     Dark,
+    #[default]
     Light,
 }
 
@@ -28,7 +28,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             vst3_path: default_vst3_path(),
-            theme: Theme::Dark,
+            theme: Theme::Light,
             check_launcher_updates: true,
         }
     }

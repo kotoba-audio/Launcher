@@ -37,7 +37,7 @@ const plugins: PluginInfo[] = [
     name: "Koe",
     description: "Traitement vocal : formants, de-esser et saturation douce.",
     repoUrl: "https://github.com/kotoba-audio/Koe",
-    topics: [],
+    topics: ["vst3", "vocal", "effect", "plugin"],
     latest: {
       tag: "v1.0.0",
       version: "1.0.0",
@@ -55,7 +55,7 @@ const plugins: PluginInfo[] = [
     name: "Nami",
     description: "Délai modulé et chorus à bandes, pensé pour les nappes.",
     repoUrl: "https://github.com/kotoba-audio/Nami",
-    topics: [],
+    topics: ["vst3", "modulation", "delay", "plugin"],
     latest: {
       tag: "v0.4.2",
       version: "0.4.2",
@@ -73,7 +73,7 @@ const plugins: PluginInfo[] = [
     name: "Hibiki",
     description: "Réverbération à convolution (plugin de démonstration).",
     repoUrl: "https://github.com/kotoba-audio",
-    topics: [],
+    topics: ["vst3", "reverb", "plugin"],
     latest: {
       tag: "v2.0.1",
       version: "2.0.1",
@@ -91,7 +91,7 @@ const plugins: PluginInfo[] = [
     name: "Yume",
     description: "Granulateur expérimental (plugin de démonstration).",
     repoUrl: "https://github.com/kotoba-audio",
-    topics: [],
+    topics: ["vst3", "granular", "synth"],
     latest: {
       tag: "v0.1.0",
       version: "0.1.0",
@@ -108,7 +108,7 @@ const plugins: PluginInfo[] = [
 
 let settings: Settings = {
   vst3Path: DEFAULT_PATH,
-  theme: "dark",
+  theme: "light",
   checkLauncherUpdates: true,
   ...JSON.parse(localStorage.getItem("kotoba-mock-settings") ?? "{}"),
 };

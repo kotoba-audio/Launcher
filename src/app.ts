@@ -1,5 +1,8 @@
 import { api, asError, isMock, type PluginInfo, type Progress, type Settings, type Stage, type Theme } from "./api";
+import wordmark from "./assets/kotoba-audio.svg?raw";
+import mark from "./assets/kotoba-mark.svg?raw";
 import { icons } from "./icons";
+import { toKatakana } from "./kana";
 import { esc, renderMarkdown } from "./markdown";
 import { appVersion, openExternal, pickFolder, windowAction } from "./platform";
 import { checkLauncherUpdate, type LauncherUpdate } from "./updater";
@@ -23,7 +26,7 @@ const state = {
   plugins: null as PluginInfo[] | null,
   loading: false,
   error: null as string | null,
-  settings: { vst3Path: "", theme: "dark", checkLauncherUpdates: true } as Settings,
+  settings: { vst3Path: "", theme: "light", checkLauncherUpdates: true } as Settings,
   ops: new Map<string, Operation>(),
   updater: { kind: "checking" } as UpdaterState,
   version: "",
@@ -52,6 +55,26 @@ const bytes = (n: number) =>
 const date = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
 
+const MONTHS = ["Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."];
+
+/** Date courte des cartes, comme sur la maquette : « Dec. 11 2026 ». */
+function shortDate(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : `${MONTHS[d.getMonth()]} ${d.getDate()} ${d.getFullYear()}`;
+}
+
+/** Topics GitHub génériques, qui ne décrivent pas le plugin lui-même. */
+const GENERIC_TOPICS = new Set(["vst3", "vst", "plugin", "audio-plugin", "audio", "kotoba", "kotoba-audio", "juce", "windows"]);
+
+/** Ligne de catégorie (« HALF-SPEED EFFECT PLUGIN ») tirée des topics du dépôt. */
+function category(p: PluginInfo): string {
+  return p.topics
+    .filter((t) => !GENERIC_TOPICS.has(t))
+    .map((t) => t.replace(/-/g, " "))
+    .join(" · ");
+}
+
 /** Raccourcit un chemin par le milieu : `C:\Program Files\…\VST3`. */
 function shortPath(path: string, max = 64): string {
   if (path.length <= max) return path;
@@ -70,30 +93,22 @@ function applyTheme(theme: Theme) {
 function shell(): string {
   return `
   <header class="titlebar" data-tauri-drag-region>
-    <div class="brand" data-tauri-drag-region>
-      <span class="brand__mark" data-tauri-drag-region>K</span>
-      <span data-tauri-drag-region>Kotoba Launcher</span>
-      <span class="brand__org" data-tauri-drag-region>kotoba-audio</span>
-    </div>
-    <div class="titlebar__actions">
+    <div class="brand" data-tauri-drag-region role="img" aria-label="Kotoba Audio">${wordmark}</div>
+    <div class="titlebar__side">
+      <div class="win-controls">
+        <button class="win-btn" data-action="win-minimize" title="Réduire" aria-label="Réduire">${icons.minimize}</button>
+        <button class="win-btn" data-action="win-maximize" title="Agrandir" aria-label="Agrandir">${icons.maximize}</button>
+        <button class="win-btn win-btn--close" data-action="win-close" title="Fermer" aria-label="Fermer">${icons.close}</button>
+      </div>
       <button class="icon-btn" data-action="settings" title="Paramètres" aria-label="Paramètres">${icons.settings}</button>
-      <span class="titlebar__sep"></span>
-      <button class="win-btn" data-action="win-minimize" title="Réduire" aria-label="Réduire">${icons.minimize}</button>
-      <button class="win-btn" data-action="win-maximize" title="Agrandir" aria-label="Agrandir">${icons.maximize}</button>
-      <button class="win-btn win-btn--close" data-action="win-close" title="Fermer" aria-label="Fermer">${icons.close}</button>
     </div>
   </header>
+  <div class="subhead">
+    <h1 id="summary">Plugins</h1>
+    <div id="head-actions" class="subhead__actions"></div>
+  </div>
   <main class="main">
-    <section class="page">
-      <div class="page__head">
-        <div>
-          <h1>Plugins</h1>
-          <p id="summary" class="muted">Chargement…</p>
-        </div>
-        <div id="head-actions"></div>
-      </div>
-      <div id="grid" class="grid" aria-live="polite"></div>
-    </section>
+    <div id="grid" class="grid" aria-live="polite"></div>
   </main>
   <footer id="statusbar" class="statusbar"></footer>
   <div id="layer" class="layer"></div>
@@ -107,23 +122,23 @@ function renderHead() {
   const list = state.plugins;
   const summary = $("#summary");
   const actions = $("#head-actions");
+  const demo = isMock ? '<span class="demo-tag" title="Aucun fichier n\'est modifié">Démo</span>' : "";
   if (!list) {
-    summary.textContent = state.loading ? "Chargement des releases GitHub…" : "";
-    actions.innerHTML = "";
+    summary.textContent = state.loading ? "Plugins - Loading…" : "Plugins";
+    actions.innerHTML = demo;
     return;
   }
   const updates = list.filter((p) => p.status.kind === "updateAvailable" && !state.ops.has(p.id));
   const installed = list.filter((p) => p.installed).length;
-  const parts = [
-    `${list.length} plugin${list.length > 1 ? "s" : ""}`,
-    `${installed} installé${installed > 1 ? "s" : ""}`,
-  ];
-  if (updates.length) parts.push(`${updates.length} mise${updates.length > 1 ? "s" : ""} à jour disponible${updates.length > 1 ? "s" : ""}`);
-  summary.textContent = parts.join(" · ");
+  let text = `Plugins - ${installed} Installed`;
+  if (updates.length) text += ` (${updates.length} Update${updates.length > 1 ? "s" : ""} Available)`;
+  else if (installed) text += " (Up to Date)";
+  summary.textContent = text;
   actions.innerHTML =
-    updates.length > 1
-      ? `<button class="btn btn--ink" data-action="update-all">${icons.update}<span>Tout mettre à jour</span><span class="btn__aside">${updates.length}</span></button>`
-      : "";
+    demo +
+    (updates.length > 1
+      ? `<button class="btn btn--red btn--compact" data-action="update-all">Update all<span class="btn__aside">${updates.length}</span></button>`
+      : "");
 }
 
 function renderGrid() {
@@ -156,45 +171,48 @@ function renderCard(id: string) {
 
 function emptyState(title: string, message: string, retry: boolean): string {
   return `<div class="empty">
-    ${icons.info}
     <h2>${esc(title)}</h2>
     <p>${esc(message)}</p>
-    ${retry ? `<button class="btn" data-action="refresh">${icons.refresh}<span>Réessayer</span></button>` : ""}
+    ${retry ? `<button class="btn btn--ink btn--compact" data-action="refresh">Retry</button>` : ""}
   </div>`;
 }
 
 function skeletonCard(): string {
   return `<div class="card skeleton" aria-hidden="true">
-    <div class="card__head"><div class="monogram"></div><div class="card__title"><div class="bar" style="width:40%"></div></div></div>
-    <div class="bar" style="width:90%"></div><div class="bar" style="width:65%"></div>
-    <div class="versions"><div><dt>&nbsp;</dt><dd>&nbsp;</dd></div><div><dt>&nbsp;</dt><dd>&nbsp;</dd></div></div>
+    <div class="card__head"><div class="bar" style="width:38%"></div><div class="bar" style="width:30%"></div></div>
+    <div class="card__body"><div class="card__text"><div class="bar" style="width:45%"></div><div class="bar" style="width:85%"></div><div class="bar" style="width:70%"></div></div><div class="card__visual"></div></div>
+    <div class="versions"><div class="bar" style="width:70%"></div><div class="bar" style="width:70%"></div></div>
+    <div class="card__foot"><div class="bar bar--btn"></div><div class="bar bar--btn"></div></div>
   </div>`;
 }
 
 function card(p: PluginInfo): string {
   const op = state.ops.get(p.id);
   const r = p.latest;
-  const meta = r
-    ? `<span class="mono">v${esc(r.version)}</span>${r.publishedAt ? ` · ${esc(date(r.publishedAt))}` : ""}`
-    : "Aucune release publiée";
-  const hasUpdate = p.status.kind === "updateAvailable";
+  const kana = toKatakana(p.name);
+  const cat = category(p);
   return `<article class="card" data-id="${esc(p.id)}">
     <header class="card__head">
-      <div class="monogram" aria-hidden="true">${esc(p.name.charAt(0))}</div>
-      <div class="card__title">
-        <h2>${esc(p.name)}${hasUpdate ? '<span class="update-dot" title="Mise à jour disponible"></span>' : ""}</h2>
-        <p class="card__meta">${meta}</p>
-      </div>
-      <button class="icon-btn" data-action="menu" aria-haspopup="menu" aria-expanded="false" aria-label="Plus d'actions pour ${esc(p.name)}" ${op ? "disabled" : ""}>${icons.more}</button>
+      <h2 class="card__name"><span>${esc(p.name)}</span>${kana ? `<span class="card__kana" lang="ja">${kana}</span>` : ""}</h2>
+      <p class="card__release">${
+        r
+          ? `<span class="mono">v${esc(r.version)}</span>${r.publishedAt ? `<span>${esc(shortDate(r.publishedAt))}</span>` : ""}`
+          : "<span>No release</span>"
+      }</p>
     </header>
-    <p class="card__desc">${esc(p.description ?? "Pas de description")}</p>
+    <div class="card__body">
+      <div class="card__text">
+        ${cat ? `<p class="card__category">${esc(cat)}</p>` : ""}
+        <p class="card__desc">${esc(p.description ?? "Pas de description")}</p>
+      </div>
+      <div class="card__visual" aria-hidden="true">${mark}</div>
+    </div>
     <dl class="versions">
-      <div><dt>Installée</dt><dd>${p.installed ? `v${esc(p.installed.version)}` : "—"}</dd></div>
-      <div><dt>Dernière release</dt><dd>${r ? `v${esc(r.version)}` : "—"}</dd></div>
+      <div><dt>Install.</dt><dd class="mono">${p.installed ? `v${esc(p.installed.version)}` : "—"}</dd></div>
+      <div><dt>Last.</dt><dd class="mono">${r ? `v${esc(r.version)}` : "—"}</dd></div>
     </dl>
     <footer class="card__foot">
-      ${op ? progressBlock(op) : actionBlock(p)}
-      ${r && !op ? `<button class="btn btn--ghost" data-action="notes" title="Notes de version">${icons.notes}<span>Notes</span></button>` : ""}
+      ${op ? progressBlock(op) : `${actionBlock(p)}<button class="btn" data-action="notes" title="Notes de version" ${r ? "" : "disabled"}>Patchnote</button>`}
     </footer>
   </article>`;
 }
@@ -203,13 +221,13 @@ function actionBlock(p: PluginInfo): string {
   const s = p.status;
   switch (s.kind) {
     case "notInstalled":
-      return `<button class="btn" data-action="install">${icons.download}<span>Installer</span></button>`;
+      return `<button class="btn btn--red" data-action="install">Install</button>`;
     case "updateAvailable":
-      return `<button class="btn btn--ink" data-action="install">${icons.update}<span>Mettre à jour</span><span class="btn__aside">v${esc(s.installed)} → v${esc(s.latest)}</span></button>`;
+      return `<button class="btn btn--red" data-action="install" title="v${esc(s.installed)} → v${esc(s.latest)}">Update<span class="btn__aside">v${esc(s.latest)}</span></button>`;
     case "installed":
-      return `<div class="chip" title="Réinstaller ou désinstaller via le menu ⋯">${icons.check}<span>Installé (v${esc(s.version)})</span></div>`;
+      return `<button class="btn btn--green" data-action="menu" aria-haspopup="menu" aria-expanded="false" title="Réinstaller ou désinstaller">Installed</button>`;
     case "unavailable":
-      return `<div class="chip chip--muted" title="${esc(s.reason)}">${esc(s.reason)}</div>`;
+      return `<button class="btn" disabled title="${esc(s.reason)}">Unavailable</button>`;
   }
 }
 
@@ -353,7 +371,7 @@ async function updateAll() {
 
 // ───────────── Menu contextuel ─────────────
 
-function openMenu(anchor: HTMLElement, p: PluginInfo) {
+function openMenu(anchor: HTMLElement, p: PluginInfo, at?: { x: number; y: number }) {
   closeMenu();
   const items: string[] = [];
   if (p.installed && p.latest?.asset && p.status.kind === "installed") {
@@ -366,12 +384,18 @@ function openMenu(anchor: HTMLElement, p: PluginInfo) {
   const root = $("#menu-root");
   root.innerHTML = `<div class="menu" role="menu" data-for="${esc(p.id)}">${items.join("")}</div>`;
   const menu = $(".menu", root);
-  const a = anchor.getBoundingClientRect();
   const m = menu.getBoundingClientRect();
-  const top = a.bottom + 8 + m.height > window.innerHeight - 40 ? a.top - m.height - 8 : a.bottom + 8;
-  menu.style.top = `${Math.max(52, top)}px`;
-  menu.style.left = `${Math.max(12, a.right - m.width)}px`;
-  anchor.setAttribute("aria-expanded", "true");
+  if (at) {
+    menu.style.top = `${Math.min(at.y, window.innerHeight - m.height - 12)}px`;
+    menu.style.left = `${Math.min(at.x, window.innerWidth - m.width - 12)}px`;
+  } else {
+    const a = anchor.getBoundingClientRect();
+    const top = a.bottom + 4 + m.height > window.innerHeight - 48 ? a.top - m.height - 4 : a.bottom + 4;
+    menu.style.top = `${Math.max(96, top)}px`;
+    menu.style.left = `${Math.max(12, a.left)}px`;
+    menu.style.minWidth = `${a.width}px`;
+    anchor.setAttribute("aria-expanded", "true");
+  }
   menu.querySelector<HTMLElement>("button")?.focus();
 
   menu.addEventListener("click", (e) => {
@@ -578,14 +602,14 @@ function renderStatus() {
   const bar = $("#statusbar");
   bar.innerHTML = `
     <button class="status__path" data-action="settings" title="Dossier VST3 : ${esc(state.settings.vst3Path)}">
-      ${icons.folder}<span>${esc(shortPath(state.settings.vst3Path))}</span>
+      <span class="status__label">Installation path :</span>
+      <span class="mono">${esc(shortPath(state.settings.vst3Path))}</span>
+      ${icons.folderFilled}
     </button>
-    ${isMock ? '<span class="status__demo" title="Aucun fichier n\'est modifié">Données de démonstration</span>' : ""}
     <span class="status__spacer"></span>
     <span class="status__updater">${updaterHtml()}</span>
-    <span class="status__sep"></span>
-    <button class="btn btn--ghost btn--status ${state.loading ? "is-spinning" : ""}" data-action="refresh" ${state.loading ? "disabled" : ""}>
-      ${icons.refresh}<span>${state.loading ? "Actualisation…" : "Rafraîchir"}</span>
+    <button class="btn btn--ink btn--status ${state.loading ? "is-loading" : ""}" data-action="refresh" ${state.loading ? "disabled" : ""}>
+      ${state.loading ? "Refreshing…" : "Refresh"}
     </button>`;
 }
 
@@ -594,19 +618,19 @@ function updaterHtml(): string {
   const v = `v${esc(state.version)}`;
   switch (u.kind) {
     case "checking":
-      return `<span>Launcher ${v} · recherche de mise à jour…</span>`;
+      return `<span>Checking… - ${v}</span>`;
     case "disabled":
-      return `<span>Launcher ${v}</span><button class="status__link" data-action="launcher-check">Vérifier</button>`;
+      return `<span>${v}</span><button class="status__link" data-action="launcher-check">Check</button>`;
     case "upToDate":
-      return `${icons.check}<span>Launcher à jour · ${v}</span>`;
+      return `<span class="status__ok">${icons.check}Up to date - ${v}</span>`;
     case "available":
-      return `<button class="status__link" data-action="launcher-update">Installer le launcher v${esc(u.update.version)}</button>`;
+      return `<button class="status__link status__link--red" data-action="launcher-update">Update launcher - v${esc(u.update.version)}</button>`;
     case "installing":
-      return `<span>Mise à jour du launcher</span>${meter(u.percent, 16, "meter--compact")}${
+      return `<span>Updating</span>${meter(u.percent, 16, "meter--compact")}${
         u.percent != null ? `<span class="mono">${Math.round(u.percent)} %</span>` : ""
       }`;
     case "error":
-      return `<span title="${esc(u.message)}">Launcher ${v} · vérification impossible</span><button class="status__link" data-action="launcher-check">Réessayer</button>`;
+      return `<span title="${esc(u.message)}">Check failed - ${v}</span><button class="status__link" data-action="launcher-check">Retry</button>`;
   }
 }
 
@@ -758,9 +782,15 @@ function bindEvents() {
     }
   });
 
-  // Pas de menu contextuel « navigateur » dans une application desktop.
+  // Clic droit sur une carte : menu du plugin (réinstaller, GitHub, désinstaller).
+  // Ailleurs, pas de menu contextuel « navigateur » dans une application desktop.
   document.addEventListener("contextmenu", (e) => {
-    if (!(e.target as HTMLElement).closest("input, .notes, .toast__msg, .modal__text")) e.preventDefault();
+    const target = e.target as HTMLElement;
+    if (target.closest("input, .notes, .toast__msg, .modal__text")) return;
+    e.preventDefault();
+    const cardEl = target.closest<HTMLElement>(".card[data-id]");
+    const plugin = cardEl && !state.ops.has(cardEl.dataset.id!) ? findPlugin(cardEl.dataset.id!) : undefined;
+    if (plugin) openMenu(cardEl!, plugin, { x: e.clientX, y: e.clientY });
   });
 }
 
