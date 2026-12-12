@@ -42,7 +42,7 @@ impl Job {
                 Op::Install { src, dst } => {
                     check_vst3_target(dst)?;
                     if !src.is_absolute() || !src.exists() {
-                        return Err(invalid(format!("source introuvable : {}", src.display())));
+                        return Err(invalid(format!("source not found: {}", src.display())));
                     }
                 }
             }
@@ -68,7 +68,7 @@ fn check_vst3_target(path: &Path) -> io::Result<()> {
     if path.is_absolute() && clean && named_vst3 && deep_enough {
         Ok(())
     } else {
-        Err(invalid(format!("chemin refusé : {}", path.display())))
+        Err(invalid(format!("path refused: {}", path.display())))
     }
 }
 
@@ -102,7 +102,7 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
 /// Copie vers `<dst>.kotoba-new`, puis échange avec l'ancien bundle : en cas
 /// d'échec (DAW qui verrouille la DLL…), l'ancienne version reste en place.
 fn install(src: &Path, dst: &Path) -> io::Result<()> {
-    let parent = dst.parent().ok_or_else(|| invalid(format!("chemin refusé : {}", dst.display())))?;
+    let parent = dst.parent().ok_or_else(|| invalid(format!("path refused: {}", dst.display())))?;
     fs::create_dir_all(parent)?;
 
     let staged = with_suffix(dst, ".kotoba-new");
@@ -213,11 +213,11 @@ pub fn run_elevated(job: &Job, work_dir: &Path) -> Result<()> {
             return Err(if code == ERROR_CANCELLED {
                 Error::ElevationCancelled
             } else {
-                Error::Other(format!("impossible de demander l'élévation (code Windows {code})"))
+                Error::Other(format!("could not request administrator permission (Windows code {code})"))
             });
         }
         if info.hProcess.is_null() {
-            return Err(Error::Other("processus élevé introuvable".into()));
+            return Err(Error::Other("elevated process not found".into()));
         }
         let mut exit_code: u32 = 1;
         WaitForSingleObject(info.hProcess, INFINITE);

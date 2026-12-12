@@ -17,7 +17,7 @@ export async function checkLauncherUpdate(): Promise<LauncherUpdate | null> {
     await sleep(1200);
     return {
       version: "0.2.0",
-      notes: "Version de démonstration.",
+      notes: "Demo version.",
       async install(onProgress) {
         for (let p = 0; p <= 100; p += 4) {
           onProgress(p);

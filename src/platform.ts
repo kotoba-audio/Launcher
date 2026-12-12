@@ -12,8 +12,8 @@ export async function openExternal(url: string): Promise<void> {
 }
 
 export async function pickFolder(current: string): Promise<string | null> {
-  if (!isTauri) return window.prompt("Dossier VST3", current);
-  const picked = await open({ directory: true, multiple: false, defaultPath: current, title: "Choisir le dossier VST3" });
+  if (!isTauri) return window.prompt("VST3 folder", current);
+  const picked = await open({ directory: true, multiple: false, defaultPath: current, title: "Choose the VST3 folder" });
   return typeof picked === "string" ? picked : null;
 }
 

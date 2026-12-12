@@ -33,13 +33,13 @@ const state = {
 };
 
 const STAGE_LABEL: Record<Stage, string> = {
-  resolving: "Recherche de la release…",
-  downloading: "Téléchargement",
-  extracting: "Extraction de l'archive…",
-  awaitingElevation: "Autorisation administrateur…",
-  installing: "Copie dans le dossier VST3…",
-  removing: "Suppression…",
-  done: "Finalisation…",
+  resolving: "Finding release…",
+  downloading: "Downloading",
+  extracting: "Extracting…",
+  awaitingElevation: "Administrator permission…",
+  installing: "Copying to VST3 folder…",
+  removing: "Removing…",
+  done: "Finishing…",
 };
 
 // ───────────── Utilitaires ─────────────
@@ -49,11 +49,11 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string, root: ParentNode = 
 
 const bytes = (n: number) =>
   n >= 1_048_576
-    ? `${(n / 1_048_576).toLocaleString("fr-FR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} Mo`
-    : `${Math.max(1, Math.round(n / 1024)).toLocaleString("fr-FR")} Ko`;
+    ? `${(n / 1_048_576).toLocaleString("en-US", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`
+    : `${Math.max(1, Math.round(n / 1024)).toLocaleString("en-US")} KB`;
 
 const date = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+  iso ? new Date(iso).toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" }) : "";
 
 const MONTHS = ["Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."];
 
@@ -96,11 +96,11 @@ function shell(): string {
     <div class="brand" data-tauri-drag-region role="img" aria-label="Kotoba Audio">${wordmark}</div>
     <div class="titlebar__side">
       <div class="win-controls">
-        <button class="win-btn" data-action="win-minimize" title="Réduire" aria-label="Réduire">${icons.minimize}</button>
-        <button class="win-btn" data-action="win-maximize" title="Agrandir" aria-label="Agrandir">${icons.maximize}</button>
-        <button class="win-btn win-btn--close" data-action="win-close" title="Fermer" aria-label="Fermer">${icons.close}</button>
+        <button class="win-btn" data-action="win-minimize" title="Minimize" aria-label="Minimize">${icons.minimize}</button>
+        <button class="win-btn" data-action="win-maximize" title="Maximize" aria-label="Maximize">${icons.maximize}</button>
+        <button class="win-btn win-btn--close" data-action="win-close" title="Close" aria-label="Close">${icons.close}</button>
       </div>
-      <button class="icon-btn" data-action="settings" title="Paramètres" aria-label="Paramètres">${icons.settings}</button>
+      <button class="icon-btn" data-action="settings" title="Settings" aria-label="Settings">${icons.settings}</button>
     </div>
   </header>
   <div class="subhead">
@@ -122,7 +122,7 @@ function renderHead() {
   const list = state.plugins;
   const summary = $("#summary");
   const actions = $("#head-actions");
-  const demo = isMock ? '<span class="demo-tag" title="Aucun fichier n\'est modifié">Démo</span>' : "";
+  const demo = isMock ? '<span class="demo-tag" title="Demo data: no files are changed">Demo</span>' : "";
   if (!list) {
     summary.textContent = state.loading ? "Plugins - Loading…" : "Plugins";
     actions.innerHTML = demo;
@@ -145,14 +145,14 @@ function renderGrid() {
   const grid = $("#grid");
   if (!state.plugins) {
     if (state.error) {
-      grid.innerHTML = emptyState("Impossible de joindre GitHub", state.error, true);
+      grid.innerHTML = emptyState("Can't reach GitHub", state.error, true);
     } else {
       grid.innerHTML = Array.from({ length: 3 }, skeletonCard).join("");
     }
   } else if (state.plugins.length === 0) {
     grid.innerHTML = emptyState(
-      "Aucun plugin publié pour l'instant",
-      "Les plugins apparaissent ici dès qu'une release est publiée sur GitHub par kotoba-audio.",
+      "No plugins published yet",
+      "Plugins show up here as soon as kotoba-audio publishes a release on GitHub.",
       false,
     );
   } else {
@@ -203,7 +203,7 @@ function card(p: PluginInfo): string {
     <div class="card__body">
       <div class="card__text">
         ${cat ? `<p class="card__category">${esc(cat)}</p>` : ""}
-        <p class="card__desc">${esc(p.description ?? "Pas de description")}</p>
+        <p class="card__desc">${esc(p.description ?? "No description")}</p>
       </div>
       <div class="card__visual" aria-hidden="true">${mark}</div>
     </div>
@@ -212,7 +212,7 @@ function card(p: PluginInfo): string {
       <div><dt>Last.</dt><dd class="mono">${r ? `v${esc(r.version)}` : "—"}</dd></div>
     </dl>
     <footer class="card__foot">
-      ${op ? progressBlock(op) : `${actionBlock(p)}<button class="btn" data-action="notes" title="Notes de version" ${r ? "" : "disabled"}>Patchnote</button>`}
+      ${op ? progressBlock(op) : `${actionBlock(p)}<button class="btn" data-action="notes" title="Release notes" ${r ? "" : "disabled"}>Patchnote</button>`}
     </footer>
   </article>`;
 }
@@ -225,7 +225,7 @@ function actionBlock(p: PluginInfo): string {
     case "updateAvailable":
       return `<button class="btn btn--red" data-action="install" title="v${esc(s.installed)} → v${esc(s.latest)}">Update<span class="btn__aside">v${esc(s.latest)}</span></button>`;
     case "installed":
-      return `<button class="btn btn--green" data-action="menu" aria-haspopup="menu" aria-expanded="false" title="Réinstaller ou désinstaller">Installed</button>`;
+      return `<button class="btn btn--green" data-action="menu" aria-haspopup="menu" aria-expanded="false" title="Reinstall or uninstall">Installed</button>`;
     case "unavailable":
       return `<button class="btn" disabled title="${esc(s.reason)}">Unavailable</button>`;
   }
@@ -256,7 +256,7 @@ function progressBlock(op: Operation): string {
   return `<div class="op" data-stage="${stage}" data-determinate="${determinate}">
     <div class="op__row"><span class="op__label">${STAGE_LABEL[stage]}</span>${
       stage === "awaitingElevation"
-        ? `<span class="op__hint" title="Windows demande l'autorisation d'écrire dans le dossier VST3">${icons.shield}Validez l'invite Windows</span>`
+        ? `<span class="op__hint" title="Windows asks for permission to write to the VST3 folder">${icons.shield}Accept the Windows prompt</span>`
         : `<span class="op__value mono">${progressValue(pr)}</span>`
     }</div>
     ${meter(determinate ? pr!.percent! : null)}
@@ -298,7 +298,7 @@ async function refresh() {
     state.plugins = await api.fetchPlugins();
   } catch (e) {
     const err = asError(e);
-    if (state.plugins) toast({ kind: "error", title: "Actualisation impossible", message: err.message });
+    if (state.plugins) toast({ kind: "error", title: "Couldn't refresh", message: err.message });
     else state.error = err.message;
   } finally {
     state.loading = false;
@@ -319,15 +319,15 @@ async function install(id: string) {
     p.status = { kind: "installed", version: entry.version };
     toast({
       kind: "success",
-      title: wasUpdate ? `${p.name} mis à jour` : `${p.name} installé`,
+      title: wasUpdate ? `${p.name} updated` : `${p.name} installed`,
       message: `v${entry.version} · ${entry.bundles.join(", ")}`,
     });
   } catch (e) {
     const err = asError(e);
     if (err.kind === "elevationCancelled") {
-      toast({ kind: "info", title: "Installation annulée", message: err.message });
+      toast({ kind: "info", title: "Installation cancelled", message: err.message });
     } else {
-      toast({ kind: "error", title: `Échec : ${p.name}`, message: err.message, action: { label: "Réessayer", run: () => install(id) } });
+      toast({ kind: "error", title: `${p.name} failed`, message: err.message, action: { label: "Retry", run: () => install(id) } });
     }
   } finally {
     state.ops.delete(id);
@@ -339,9 +339,9 @@ async function uninstall(id: string) {
   const p = findPlugin(id);
   if (!p?.installed || state.ops.has(id)) return;
   const ok = await confirmDialog({
-    title: `Désinstaller ${p.name} ?`,
-    message: `${p.installed.bundles.join(", ")} sera supprimé de ${p.installed.installDir}. Fermez votre DAW s'il utilise le plugin.`,
-    confirm: "Désinstaller",
+    title: `Uninstall ${p.name}?`,
+    message: `${p.installed.bundles.join(", ")} will be removed from ${p.installed.installDir}. Close your DAW if it is using the plugin.`,
+    confirm: "Uninstall",
   });
   if (!ok) return;
   state.ops.set(id, { kind: "uninstall", progress: null });
@@ -351,12 +351,12 @@ async function uninstall(id: string) {
     p.installed = null;
     p.status = p.latest?.asset
       ? { kind: "notInstalled" }
-      : { kind: "unavailable", reason: p.latest ? `Pas de binaire compatible dans ${p.latest.tag}` : "Aucune release publiée" };
-    toast({ kind: "success", title: `${p.name} désinstallé` });
+      : { kind: "unavailable", reason: p.latest ? `No compatible binary in ${p.latest.tag}` : "No release published" };
+    toast({ kind: "success", title: `${p.name} uninstalled` });
     if (!p.latest) state.plugins = state.plugins!.filter((x) => x.id !== id);
   } catch (e) {
     const err = asError(e);
-    toast({ kind: err.kind === "elevationCancelled" ? "info" : "error", title: `Désinstallation de ${p.name}`, message: err.message });
+    toast({ kind: err.kind === "elevationCancelled" ? "info" : "error", title: `Uninstalling ${p.name}`, message: err.message });
   } finally {
     state.ops.delete(id);
     renderGrid();
@@ -375,11 +375,11 @@ function openMenu(anchor: HTMLElement, p: PluginInfo, at?: { x: number; y: numbe
   closeMenu();
   const items: string[] = [];
   if (p.installed && p.latest?.asset && p.status.kind === "installed") {
-    items.push(`<button role="menuitem" data-menu="reinstall">${icons.reinstall}Réinstaller v${esc(p.latest.version)}</button>`);
+    items.push(`<button role="menuitem" data-menu="reinstall">${icons.reinstall}Reinstall v${esc(p.latest.version)}</button>`);
   }
-  if (p.latest) items.push(`<button role="menuitem" data-menu="notes">${icons.notes}Notes de version</button>`);
-  items.push(`<button role="menuitem" data-menu="github">${icons.github}Voir le dépôt GitHub</button>`);
-  if (p.installed) items.push(`<hr><button role="menuitem" data-menu="uninstall">${icons.trash}Désinstaller</button>`);
+  if (p.latest) items.push(`<button role="menuitem" data-menu="notes">${icons.notes}Release notes</button>`);
+  items.push(`<button role="menuitem" data-menu="github">${icons.github}View GitHub repository</button>`);
+  if (p.installed) items.push(`<hr><button role="menuitem" data-menu="uninstall">${icons.trash}Uninstall</button>`);
 
   const root = $("#menu-root");
   root.innerHTML = `<div class="menu" role="menu" data-for="${esc(p.id)}">${items.join("")}</div>`;
@@ -446,24 +446,24 @@ function openNotes(p: PluginInfo) {
   if (!r) return;
   const action =
     p.status.kind === "updateAvailable" || p.status.kind === "notInstalled"
-      ? `<button class="btn btn--ink" data-action="install" data-plugin="${esc(p.id)}">${p.status.kind === "updateAvailable" ? `${icons.update}<span>Mettre à jour vers v${esc(r.version)}</span>` : `${icons.download}<span>Installer v${esc(r.version)}</span>`}</button>`
+      ? `<button class="btn btn--ink" data-action="install" data-plugin="${esc(p.id)}">${p.status.kind === "updateAvailable" ? `${icons.update}<span>Update to v${esc(r.version)}</span>` : `${icons.download}<span>Install v${esc(r.version)}</span>`}</button>`
       : "";
   openLayer(`<aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
     <header class="drawer__head">
       <div>
-        <p class="muted small">Notes de version</p>
+        <p class="muted small">Release notes</p>
         <h2 id="drawer-title">${esc(p.name)} v${esc(r.version)}</h2>
         <div class="release-meta">
-          ${r.publishedAt ? `<span>Publiée le ${esc(date(r.publishedAt))}</span>` : ""}
+          ${r.publishedAt ? `<span>Published ${esc(date(r.publishedAt))}</span>` : ""}
           ${r.name && r.name !== r.tag ? `<span>${esc(r.name)}</span>` : ""}
           ${r.asset ? `<span>${esc(r.asset.name)} · ${bytes(r.asset.size)}</span>` : ""}
         </div>
       </div>
-      <button class="icon-btn" data-action="close-layer" aria-label="Fermer" data-autofocus>${icons.close}</button>
+      <button class="icon-btn" data-action="close-layer" aria-label="Close" data-autofocus>${icons.close}</button>
     </header>
     <div class="drawer__body notes">${renderMarkdown(r.notes)}</div>
     <footer class="drawer__foot">
-      <button class="btn btn--ghost" data-action="open-url" data-href="${esc(r.url)}">${icons.external}<span>Voir sur GitHub</span></button>
+      <button class="btn btn--ghost" data-action="open-url" data-href="${esc(r.url)}">${icons.external}<span>View on GitHub</span></button>
       ${action}
     </footer>
   </aside>`);
@@ -483,7 +483,7 @@ function confirmDialog(opts: { title: string; message: string; confirm: string }
         <header class="modal__head"><h2 id="confirm-title">${esc(opts.title)}</h2></header>
         <div class="modal__body"><p class="modal__text">${esc(opts.message)}</p></div>
         <footer class="modal__foot"><span></span><div>
-          <button class="btn btn--ghost" data-action="close-layer" data-autofocus>Annuler</button>
+          <button class="btn btn--ghost" data-action="close-layer" data-autofocus>Cancel</button>
           <button class="btn btn--ink" data-action="confirm-ok">${esc(opts.confirm)}</button>
         </div></footer>
       </div>`,
@@ -503,30 +503,30 @@ function openSettings() {
   const original = state.settings.theme;
   const html = () => `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <header class="modal__head">
-      <h2 id="settings-title">Paramètres</h2>
-      <button class="icon-btn" data-action="close-layer" aria-label="Fermer">${icons.close}</button>
+      <h2 id="settings-title">Settings</h2>
+      <button class="icon-btn" data-action="close-layer" aria-label="Close">${icons.close}</button>
     </header>
     <div class="modal__body">
       <div class="field">
-        <label class="label" for="vst3-path">Dossier VST3</label>
+        <label class="label" for="vst3-path">VST3 folder</label>
         <div class="path-row">
           <input id="vst3-path" class="input" value="${esc(draft.vst3Path)}" spellcheck="false" autocomplete="off" data-autofocus>
-          <button class="btn" data-action="browse">${icons.folder}<span>Parcourir…</span></button>
+          <button class="btn" data-action="browse">${icons.folder}<span>Browse…</span></button>
         </div>
-        <p class="help">Les bundles .vst3 sont copiés ici.${/Mac/.test(navigator.userAgent) ? "" : " Écrire dans Program Files demande une autorisation administrateur à chaque installation."}
-          <button class="link" data-action="reset-path">Rétablir le dossier par défaut</button></p>
+        <p class="help">.vst3 bundles are copied here.${/Mac/.test(navigator.userAgent) ? "" : " Writing to Program Files asks for administrator permission on each install."}
+          <button class="link" data-action="reset-path">Restore default folder</button></p>
       </div>
       <div class="field">
-        <span class="label" id="theme-label">Thème</span>
+        <span class="label" id="theme-label">Theme</span>
         <div class="segmented" role="radiogroup" aria-labelledby="theme-label">
-          <button role="radio" data-action="theme" data-value="dark" aria-checked="${draft.theme === "dark"}">Sombre</button>
-          <button role="radio" data-action="theme" data-value="light" aria-checked="${draft.theme === "light"}">Clair</button>
+          <button role="radio" data-action="theme" data-value="dark" aria-checked="${draft.theme === "dark"}">Dark</button>
+          <button role="radio" data-action="theme" data-value="light" aria-checked="${draft.theme === "light"}">Light</button>
         </div>
       </div>
       <div class="field field--row">
         <div>
-          <span class="label" id="upd-label">Mises à jour du launcher</span>
-          <p class="help">Vérifier au démarrage si une nouvelle version de Kotoba Launcher est publiée.</p>
+          <span class="label" id="upd-label">Launcher updates</span>
+          <p class="help">Check for a new version of Kotoba Launcher at startup.</p>
         </div>
         <button class="switch" role="switch" aria-labelledby="upd-label" aria-checked="${draft.checkLauncherUpdates}" data-action="toggle-updates"><span></span></button>
       </div>
@@ -534,8 +534,8 @@ function openSettings() {
     <footer class="modal__foot">
       <span class="muted small">Kotoba Launcher v${esc(state.version)}</span>
       <div>
-        <button class="btn btn--ghost" data-action="close-layer">Annuler</button>
-        <button class="btn btn--ink" data-action="save-settings">Enregistrer</button>
+        <button class="btn btn--ghost" data-action="close-layer">Cancel</button>
+        <button class="btn btn--ink" data-action="save-settings">Save</button>
       </div>
     </footer>
   </div>`;
@@ -581,14 +581,14 @@ function openSettings() {
           saved = true;
           closeLayer();
           renderStatus();
-          toast({ kind: "success", title: "Paramètres enregistrés" });
+          toast({ kind: "success", title: "Settings saved" });
           if (enableUpdates) void checkLauncher();
           else if (!state.settings.checkLauncherUpdates && state.updater.kind !== "available") {
             state.updater = { kind: "disabled" };
             renderStatus();
           }
         } catch (err) {
-          toast({ kind: "error", title: "Enregistrement impossible", message: asError(err).message });
+          toast({ kind: "error", title: "Couldn't save settings", message: asError(err).message });
         }
         break;
       }
@@ -601,7 +601,7 @@ function openSettings() {
 function renderStatus() {
   const bar = $("#statusbar");
   bar.innerHTML = `
-    <button class="status__path" data-action="settings" title="Dossier VST3 : ${esc(state.settings.vst3Path)}">
+    <button class="status__path" data-action="settings" title="VST3 folder: ${esc(state.settings.vst3Path)}">
       <span class="status__label">Installation path :</span>
       <span class="mono">${esc(shortPath(state.settings.vst3Path))}</span>
       ${icons.folderFilled}
@@ -643,9 +643,9 @@ async function checkLauncher() {
     if (update) {
       toast({
         kind: "info",
-        title: `Kotoba Launcher v${update.version} est disponible`,
-        message: "L'installation prend quelques secondes, puis le launcher redémarre.",
-        action: { label: "Installer maintenant", run: installLauncher },
+        title: `Kotoba Launcher v${update.version} is available`,
+        message: "Installing takes a few seconds, then the launcher restarts.",
+        action: { label: "Install now", run: installLauncher },
         duration: 12000,
       });
     }
@@ -658,7 +658,7 @@ async function checkLauncher() {
 async function installLauncher() {
   if (state.updater.kind !== "available") return;
   if (state.ops.size) {
-    toast({ kind: "info", title: "Patientez", message: "Une installation de plugin est en cours." });
+    toast({ kind: "info", title: "Please wait", message: "A plugin installation is in progress." });
     return;
   }
   const { update } = state.updater;
@@ -671,11 +671,11 @@ async function installLauncher() {
     });
     if (isMock) {
       state.updater = { kind: "upToDate" };
-      toast({ kind: "info", title: "Démonstration", message: "Le launcher redémarrerait ici sur la nouvelle version." });
+      toast({ kind: "info", title: "Demo", message: "The launcher would restart on the new version here." });
     }
   } catch (e) {
     state.updater = { kind: "available", update };
-    toast({ kind: "error", title: "Mise à jour du launcher impossible", message: asError(e).message });
+    toast({ kind: "error", title: "Couldn't update the launcher", message: asError(e).message });
   }
   renderStatus();
 }
@@ -702,7 +702,7 @@ function toast(opts: ToastOptions) {
       ${opts.message ? `<p class="toast__msg">${esc(opts.message)}</p>` : ""}
       ${opts.action ? `<div class="toast__actions"><button class="btn btn--ink">${esc(opts.action.label)}</button></div>` : ""}
     </div>
-    <button class="icon-btn" aria-label="Fermer la notification">${icons.close}</button>`;
+    <button class="icon-btn" aria-label="Dismiss notification">${icons.close}</button>`;
 
   const dismiss = () => {
     el.classList.add("is-leaving");
@@ -805,7 +805,7 @@ export async function start() {
   const [version, settings] = await Promise.all([
     appVersion().catch(() => "?"),
     api.getSettings().catch((e) => {
-      toast({ kind: "error", title: "Paramètres illisibles", message: asError(e).message });
+      toast({ kind: "error", title: "Couldn't read settings", message: asError(e).message });
       return null;
     }),
   ]);

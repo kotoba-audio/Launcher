@@ -63,10 +63,10 @@ fn release_info(r: Release) -> ReleaseInfo {
 fn status_for(latest: Option<&ReleaseInfo>, installed: Option<&InstalledPlugin>) -> PluginStatus {
     match (latest, installed) {
         (None, Some(i)) => PluginStatus::Installed { version: i.version.clone() },
-        (None, None) => PluginStatus::Unavailable { reason: "Aucune release publiée".into() },
+        (None, None) => PluginStatus::Unavailable { reason: "No release published".into() },
         (Some(l), _) if l.asset.is_none() => match installed {
             Some(i) => PluginStatus::Installed { version: i.version.clone() },
-            None => PluginStatus::Unavailable { reason: format!("Pas de binaire compatible dans {}", l.tag) },
+            None => PluginStatus::Unavailable { reason: format!("No compatible binary in {}", l.tag) },
         },
         (Some(l), Some(i)) if github::is_newer(&l.tag, &i.tag) => PluginStatus::UpdateAvailable {
             installed: i.version.clone(),

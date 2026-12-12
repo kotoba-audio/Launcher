@@ -128,7 +128,7 @@ impl GitHub {
             let batch: Vec<Repo> = self
                 .get_json(&url)
                 .await?
-                .ok_or_else(|| Error::GitHub(format!("organisation « {ORG} » introuvable")))?;
+                .ok_or_else(|| Error::GitHub(format!("organization “{ORG}” not found")))?;
             let len = batch.len();
             all.extend(batch);
             if len < 100 {
@@ -168,8 +168,8 @@ fn reset_hint(resp: &Response) -> String {
         .map(|reset| reset.saturating_sub(now))
         .or_else(|| header_str(resp, "retry-after").and_then(|v| v.parse().ok()));
     match wait_secs {
-        Some(s) => format!("dans environ {} min", s.div_ceil(60).max(1)),
-        None => "dans quelques minutes".to_owned(),
+        Some(s) => format!("in about {} min", s.div_ceil(60).max(1)),
+        None => "in a few minutes".to_owned(),
     }
 }
 
@@ -183,7 +183,7 @@ pub fn validate_repo_name(repo: &str) -> Result<()> {
     if ok {
         Ok(())
     } else {
-        Err(Error::Invalid(format!("nom de plugin « {repo} »")))
+        Err(Error::Invalid(format!("plugin name “{repo}”")))
     }
 }
 

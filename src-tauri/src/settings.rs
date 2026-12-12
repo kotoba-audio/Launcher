@@ -70,7 +70,7 @@ pub fn load(app: &AppHandle) -> Result<Settings> {
 pub fn save(app: &AppHandle, settings: &Settings) -> Result<()> {
     if !settings.vst3_path.is_absolute() {
         return Err(Error::Invalid(format!(
-            "le dossier VST3 doit être un chemin absolu (« {} »)",
+            "the VST3 folder must be an absolute path (“{}”)",
             settings.vst3_path.display()
         )));
     }

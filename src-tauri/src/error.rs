@@ -5,49 +5,49 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("Erreur réseau : {0}")]
+    #[error("Network error: {0}")]
     Http(#[from] reqwest::Error),
 
-    #[error("Erreur de fichier : {0}")]
+    #[error("File error: {0}")]
     Io(#[from] std::io::Error),
 
-    #[error("JSON invalide : {0}")]
+    #[error("Invalid JSON: {0}")]
     Json(#[from] serde_json::Error),
 
-    #[error("Archive ZIP invalide : {0}")]
+    #[error("Invalid ZIP archive: {0}")]
     Zip(#[from] zip::result::ZipError),
 
-    #[error("API GitHub : {0}")]
+    #[error("GitHub API: {0}")]
     GitHub(String),
 
-    #[error("Limite de requêtes GitHub atteinte (60/h sans authentification). Réessayez {0}.")]
+    #[error("GitHub rate limit reached (60 requests/hour without authentication). Try again {0}.")]
     RateLimited(String),
 
-    #[error("Aucune release publiée pour « {0} ».")]
+    #[error("No release published for “{0}”.")]
     NoRelease(String),
 
-    #[error("La release {0} ne contient aucun binaire VST3 pour ce système (.zip ou .vst3).")]
+    #[error("Release {0} has no VST3 binary for this system (.zip or .vst3).")]
     NoAsset(String),
 
-    #[error("L'archive téléchargée ne contient aucun bundle .vst3.")]
+    #[error("The downloaded archive contains no .vst3 bundle.")]
     NoVst3InArchive,
 
-    #[error("Accès refusé à « {0} ». Choisissez un dossier VST3 accessible en écriture.")]
+    #[error("Access denied to “{0}”. Choose a VST3 folder you can write to.")]
     PermissionDenied(String),
 
-    #[error("Élévation administrateur annulée : aucune modification n'a été faite.")]
+    #[error("Administrator permission was declined: nothing was changed.")]
     ElevationCancelled,
 
-    #[error("L'opération administrateur a échoué : {0}. Vérifiez qu'aucun DAW n'utilise le plugin.")]
+    #[error("The administrator operation failed: {0}. Make sure no DAW is using the plugin.")]
     ElevatedFailed(String),
 
-    #[error("« {0} » n'est pas installé.")]
+    #[error("“{0}” is not installed.")]
     NotInstalled(String),
 
-    #[error("Une opération est déjà en cours pour « {0} ».")]
+    #[error("An operation is already running for “{0}”.")]
     Busy(String),
 
-    #[error("Paramètre invalide : {0}")]
+    #[error("Invalid setting: {0}")]
     Invalid(String),
 
     #[error("{0}")]
@@ -95,6 +95,6 @@ impl From<tauri::Error> for Error {
 
 impl From<tokio::task::JoinError> for Error {
     fn from(e: tokio::task::JoinError) -> Self {
-        Error::Other(format!("tâche interrompue : {e}"))
+        Error::Other(format!("task interrupted: {e}"))
     }
 }

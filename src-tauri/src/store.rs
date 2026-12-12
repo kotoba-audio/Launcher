@@ -15,7 +15,7 @@ pub fn data_dir(app: &AppHandle) -> Result<PathBuf> {
     let base = app
         .path()
         .config_dir()
-        .map_err(|e| Error::Other(format!("dossier de configuration introuvable : {e}")))?;
+        .map_err(|e| Error::Other(format!("configuration folder not found: {e}")))?;
     Ok(base.join("kotoba-launcher"))
 }
 

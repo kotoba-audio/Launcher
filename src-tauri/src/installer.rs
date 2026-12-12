@@ -213,7 +213,7 @@ async fn download(app: &AppHandle, state: &AppState, repo: &str, asset: &Asset, 
     loop {
         let next = tokio::time::timeout(STALL_TIMEOUT, stream.next())
             .await
-            .map_err(|_| Error::Other("téléchargement interrompu : aucune donnée reçue depuis 30 s".into()))?;
+            .map_err(|_| Error::Other("download stalled: no data received for 30 s".into()))?;
         let Some(chunk) = next else { break };
         let chunk = chunk?;
         file.write_all(&chunk).await?;
@@ -230,7 +230,7 @@ async fn download(app: &AppHandle, state: &AppState, repo: &str, asset: &Asset, 
     if let Some(expected) = total {
         if downloaded != expected {
             return Err(Error::Other(format!(
-                "téléchargement incomplet ({downloaded} / {expected} octets)"
+                "incomplete download ({downloaded} / {expected} bytes)"
             )));
         }
     }
@@ -306,7 +306,7 @@ pub fn extract_vst3_bundles(archive: &Path, out: &Path) -> Result<Vec<String>> {
         }
         unpacked += written;
         if unpacked > MAX_UNPACKED {
-            return Err(Error::Other("archive trop volumineuse une fois décompressée".into()));
+            return Err(Error::Other("archive too large once extracted".into()));
         }
     }
 
